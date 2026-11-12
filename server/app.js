@@ -2,6 +2,8 @@ import express from 'express'
 import { randomUUID } from 'node:crypto'
 import { menu, pickupSlots } from './menu.js'
 
+import { shortageService, numberOf } from './shortages.js'
+
 const stages = ['waiting', 'cooking', 'ready', 'completed']
 const submissionKey = /^[a-f0-9]{32}$/
 
@@ -31,7 +33,9 @@ export function createApp(db, { password, capacity = 12 }) {
     return id
   }
 
-  const countAt = db.prepare('SELECT COUNT(*) AS count FROM orders WHERE pickup_at = ?')
+  const countAt = db.prepare(
+    "SELECT COUNT(*) AS count FROM orders WHERE pickup_at = ? AND status != 'cancelled'",
+  )
   function currentMenu() {
     const soldOut = new Set(
       db
@@ -76,23 +80,38 @@ export function createApp(db, { password, capacity = 12 }) {
   app.use('/api/orders', requireRole('student'))
   app.use('/api/kitchen', requireRole('staff'))
   app.get('/api/kitchen/menu', (_req, res) => res.json(currentMenu()))
+  const shortages = shortageService(db, orderView)
+  app.get('/api/kitchen/menu/:id/impact', (req, res) => res.json(shortages.impact(req.params.id)))
+  app.post('/api/kitchen/orders/:id/shortage', (req, res) => {
+    res.json(shortages.report(req.params.id, req.body?.lineId, req.body?.revision, req.body?.from))
+  })
+  app.post('/api/orders/:id/shortage', (req, res) => {
+    res.json(shortages.decide(req.params.id, res.locals.identity, req.body?.choice, req.body?.revision))
+  })
   app.patch('/api/kitchen/menu/:id', (req, res) => {
     const dish = menu.find((item) => item.id === req.params.id)
     if (!dish) return res.status(404).json({ message: '菜品不存在。' })
     const soldOut = req.body?.soldOut
     if (typeof soldOut !== 'boolean') return res.status(422).json({ message: '请选择菜品供应状态。' })
-    if (soldOut) db.prepare('INSERT OR IGNORE INTO sold_out VALUES (?)').run(dish.id)
+    if (soldOut) shortages.sellOut(dish.id, req.body.version)
     else db.prepare('DELETE FROM sold_out WHERE dish_id = ?').run(dish.id)
     res.json(currentMenu())
   })
 
   function orderView(row) {
     const items = db
-      .prepare('SELECT dish, variant, price, quantity FROM items WHERE order_id = ? ORDER BY id')
+      .prepare(
+        `SELECT i.id, i.dish_id AS dishId, i.dish, i.variant, i.price, i.quantity, i.state,
+            i.reported_at AS reportedAt, i.resolved_at AS resolvedAt, s.dish_id IS NOT NULL AS soldOut
+          FROM items i LEFT JOIN sold_out s ON s.dish_id = i.dish_id WHERE order_id = ? ORDER BY i.id`,
+      )
       .all(row.id)
+      .map((line) => ({ ...line, soldOut: Boolean(line.soldOut) }))
     return {
       id: row.id,
-      number: 'A' + String(row.id).padStart(3, '0'),
+      number: numberOf(row.id),
+      pendingShortage: items.some((item) => item.state === 'missing'),
+      revision: row.revision,
       status: row.status,
       pickupAt: row.pickup_at,
       createdAt: row.created_at,
@@ -156,6 +175,7 @@ export function createApp(db, { password, capacity = 12 }) {
         return res.status(422).json({ message: '菜品、规格或数量无效。' })
       }
       lines.push({
+        dishId: dish.id,
         dish: dish.name,
         variant: variant.name,
         price: dish.price + variant.extra,
@@ -182,9 +202,10 @@ export function createApp(db, { password, capacity = 12 }) {
         .run(student, submissionId, pickupAt, total, 'waiting', new Date().toISOString())
       id = result.lastInsertRowid
       const insert = db.prepare(
-        'INSERT INTO items(order_id, dish, variant, price, quantity) VALUES (?, ?, ?, ?, ?)',
+        'INSERT INTO items(order_id, dish_id, dish, variant, price, quantity) VALUES (?, ?, ?, ?, ?, ?)',
       )
-      for (const line of lines) insert.run(id, line.dish, line.variant, line.price, line.quantity)
+      for (const line of lines)
+        insert.run(id, line.dishId, line.dish, line.variant, line.price, line.quantity)
       db.exec('COMMIT')
     } catch (error) {
       db.exec('ROLLBACK')
@@ -201,15 +222,24 @@ export function createApp(db, { password, capacity = 12 }) {
     const next = stages[stages.indexOf(status) + 1]
     if (!stages.includes(status) || !next) return res.status(422).json({ message: '订单无法继续推进。' })
     const result = db
-      .prepare('UPDATE orders SET status = ? WHERE id = ? AND status = ?')
-      .run(next, req.params.id, status)
-    if (!result.changes) return res.status(409).json({ message: '订单状态已变化，已为你刷新看板。' })
+      .prepare(
+        `UPDATE orders SET status = ? WHERE id = ? AND status = ? AND revision = ?
+                AND NOT EXISTS (SELECT 1 FROM items WHERE order_id = orders.id AND state = 'missing')`,
+      )
+      .run(next, req.params.id, status, req.body.revision ?? 0)
+    if (!result.changes) {
+      const row = db.prepare('SELECT * FROM orders WHERE id = ?').get(req.params.id)
+      return res
+        .status(409)
+        .json({ message: '订单状态已变化，请查看最新订单。', order: row && orderView(row) })
+    }
     res.json(orderView(db.prepare('SELECT * FROM orders WHERE id = ?').get(req.params.id)))
   })
   app.use('/api', (_req, res) => res.status(404).json({ message: '接口不存在。' }))
   app.use((error, _req, res, next) => {
     if (res.headersSent) return next(error)
     if (error.status === 400) return res.status(400).json({ message: '请求格式无效。' })
+    if (error.details) return res.status(error.status).json({ message: error.message, ...error.details })
     console.error(error)
     res.status(500).json({ message: '服务暂时不可用，请稍后重试。' })
   })

@@ -1099,3 +1099,31 @@ svg {
     font-size: 12px;
   }
 }
+
+.shortage-choice {
+  margin: 16px 0 0;
+  background: #f9eedc;
+  border-radius: 9px;
+  padding: 15px;
+}
+.shortage-choice p {
+  font-size: 14px;
+  line-height: 1.65;
+  margin-bottom: 8px;
+}
+.shortage-choice .actions {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+.short-label {
+  color: #924423;
+}
+
+.cancelled-price {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.dish-orders-link {
+  font-size: 12px;
+  padding-inline: 0;
+}

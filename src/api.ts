@@ -1,7 +1,10 @@
+import type { Impact } from './types'
+
 export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    public details: { impact?: Impact } = {},
   ) {
     super(message)
   }
@@ -18,7 +21,7 @@ export async function api<T>(path: string, method = 'GET', body?: unknown): Prom
   if (response.status === 403 && path.startsWith('/kitchen/')) {
     window.dispatchEvent(new Event('staff-session-ended'))
   }
-  if (!response.ok) throw new ApiError(response.status, data.message)
+  if (!response.ok) throw new ApiError(response.status, data.message, data)
   return data
 }
 

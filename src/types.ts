@@ -34,20 +34,39 @@ export interface Submission {
   items: CartLine[]
 }
 export const stages = ['waiting', 'cooking', 'ready', 'completed'] as const
-export type Stage = (typeof stages)[number]
+export type Stage = (typeof stages)[number] | 'cancelled'
 export const stageNames: Record<Stage, string> = {
   waiting: '待接单',
   cooking: '制作中',
   ready: '可取餐',
   completed: '已取餐',
+  cancelled: '已取消',
+}
+export interface Impact {
+  version: string
+  lines: {
+    id: number
+    orderId: number
+    number: string
+    status: Stage
+    pickupAt: string
+    variant: string
+    quantity: number
+  }[]
 }
 export interface OrderItem {
+  id: number
+  dishId: string | null
+  state: 'active' | 'missing' | 'removed' | 'void'
+  soldOut: boolean
   dish: string
   variant: string
   price: number
   quantity: number
 }
 export interface Order {
+  revision: number
+  pendingShortage: boolean
   id: number
   number: string
   status: Stage
