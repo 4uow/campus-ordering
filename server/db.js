@@ -15,6 +15,8 @@ export function openDatabase(filename) {
       pickup_at TEXT NOT NULL, total INTEGER NOT NULL, status TEXT NOT NULL,
       created_at TEXT NOT NULL, UNIQUE(student, submission)
     );
+    CREATE INDEX IF NOT EXISTS order_pickup_time ON orders(pickup_at);
+    CREATE TABLE IF NOT EXISTS sold_out (dish_id TEXT PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS items (
       id INTEGER PRIMARY KEY, order_id INTEGER NOT NULL REFERENCES orders(id),
       dish TEXT NOT NULL, variant TEXT NOT NULL, price INTEGER NOT NULL, quantity INTEGER NOT NULL

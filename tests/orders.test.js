@@ -11,7 +11,7 @@ import { pickupSlots } from '../server/menu.js'
 let directory, db, server, base, student, kitchen
 async function start() {
   db = openDatabase(join(directory, 'test.sqlite'))
-  server = createApp(db).listen(0, '127.0.0.1')
+  server = createApp(db, { password: 'test-staff-key', capacity: 2 }).listen(0, '127.0.0.1')
   await once(server, 'listening')
   base = 'http://127.0.0.1:' + server.address().port + '/api'
 }
@@ -28,7 +28,12 @@ function request(path, method = 'GET', cookie = '', body) {
   })
 }
 async function identity(role) {
-  const res = await request('/session/' + role, 'POST')
+  const res = await request(
+    '/session/' + role,
+    'POST',
+    '',
+    role === 'kitchen' ? { password: 'test-staff-key' } : undefined,
+  )
   return res.headers.get('set-cookie').split(';')[0]
 }
 function draft() {
@@ -120,4 +125,50 @@ it('拒绝过期时段、未知规格和无效数量，保留现有数据', asyn
   body.items[0].quantity = -1
   expect((await request('/orders', 'POST', student, body)).status).toBe(422)
   expect(await (await request('/orders', 'GET', student)).json()).toEqual([])
+})
+
+it('员工入口拒绝空口令、错误口令和旧演示会话，退出立即失效', async () => {
+  db.prepare('INSERT INTO sessions VALUES (?, ?, ?)').run('v1-token', 'old-id', 'kitchen')
+  expect((await request('/session/kitchen', 'POST')).status).toBe(401)
+  expect((await request('/session/kitchen', 'POST', '', { password: 'wrong' })).status).toBe(401)
+  expect((await request('/kitchen/menu', 'GET', 'kitchen=v1-token')).status).toBe(403)
+  expect((await request('/kitchen/menu/tea', 'PATCH', student, { soldOut: true })).status).toBe(403)
+  expect(await (await request('/session/kitchen', 'GET', kitchen)).json()).toEqual({ signedIn: true })
+  await request('/session/kitchen', 'DELETE', kitchen)
+  expect((await request('/kitchen/orders', 'GET', kitchen)).status).toBe(403)
+})
+
+it('旧餐袋不能下单已售罄餐品，恢复供应后可下单；已成功提交的原单仍可找回', async () => {
+  const accepted = draft()
+  await request('/orders', 'POST', student, accepted)
+  const changeSupply = (soldOut) => request('/kitchen/menu/bibimbap', 'PATCH', kitchen, { soldOut })
+  await changeSupply(true)
+  await stop()
+  await start()
+  const menu = await (await request('/menu')).json()
+  expect(menu.dishes.find((dish) => dish.id === 'bibimbap').soldOut).toBe(true)
+  expect((await request('/orders', 'POST', student, draft())).status).toBe(409)
+  expect((await request('/orders', 'POST', student, accepted)).status).toBe(200)
+  await changeSupply(false)
+  expect((await request('/orders', 'POST', student, draft())).status).toBe(201)
+})
+
+it('两个学生同时抢最后一个时段名额，满额后可改约其他时段', async () => {
+  const existing = draft()
+  await request('/orders', 'POST', student, existing)
+  const other = await identity('student')
+  const first = draft()
+  const second = draft()
+  first.pickupAt = second.pickupAt = existing.pickupAt
+  const responses = await Promise.all([
+    request('/orders', 'POST', student, first),
+    request('/orders', 'POST', other, second),
+  ])
+  expect(responses.map((r) => r.status).sort()).toEqual([201, 409])
+  const { pickupSlots: slots } = await (await request('/menu')).json()
+  expect(slots.find((slot) => slot.at === existing.pickupAt).remaining).toBe(0)
+  const retry = draft()
+  retry.pickupAt = slots.find((slot) => slot.remaining > 0).at
+  expect((await request('/orders', 'POST', student, retry)).status).toBe(201)
+  expect((await request('/orders', 'POST', student, existing)).status).toBe(200)
 })

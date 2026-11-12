@@ -7,14 +7,21 @@ export interface Dish {
   id: string
   name: string
   description: string
+  soldOut: boolean
   category: string
   price: number
   image: string
   variants: Variant[]
 }
+export interface PickupSlot {
+  at: string
+  capacity: number
+  remaining: number
+}
 export interface Menu {
   dishes: Dish[]
   slots: string[]
+  pickupSlots: PickupSlot[]
 }
 export interface CartLine {
   dishId: string

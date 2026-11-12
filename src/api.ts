@@ -15,6 +15,9 @@ export async function api<T>(path: string, method = 'GET', body?: unknown): Prom
     signal: AbortSignal.timeout(10000),
   })
   const data = await response.json()
+  if (response.status === 403 && path.startsWith('/kitchen/')) {
+    window.dispatchEvent(new Event('staff-session-ended'))
+  }
   if (!response.ok) throw new ApiError(response.status, data.message)
   return data
 }

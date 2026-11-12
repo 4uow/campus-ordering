@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, computed, watch } from 'vue'
-import type { CartLine, Dish, Submission } from './types'
+import type { CartLine, Dish, Menu, PickupSlot, Submission } from './types'
 
 export function changeQuantity(lines: CartLine[], dishId: string, variantId: string, change: number) {
   const line = lines.find((item) => item.dishId === dishId && item.variantId === variantId)
@@ -22,6 +22,11 @@ export function describeCart(lines: CartLine[], menu: Dish[]) {
 
 export const useCart = defineStore('cart', () => {
   const dishes = ref<Dish[]>([])
+  const slots = ref<PickupSlot[]>([])
+  function setMenu(menu: Menu) {
+    dishes.value = menu.dishes
+    slots.value = menu.pickupSlots
+  }
   const lines = ref<CartLine[]>([])
   const pending = ref<Submission | null>(null)
   let storageKey = ''
@@ -69,5 +74,5 @@ export const useCart = defineStore('cart', () => {
       changeQuantity(lines.value, line.dishId, line.variantId, -line.quantity)
     pending.value = null
   }
-  return { dishes, lines, items, count, total, pending, init, change, begin, finish }
+  return { dishes, slots, setMenu, lines, items, count, total, pending, init, change, begin, finish }
 })

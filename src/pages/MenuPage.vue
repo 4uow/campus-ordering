@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import {
   ArrowRight,
   Plus,
@@ -14,7 +14,9 @@ import {
   ChevronRight,
 } from 'lucide-vue-next'
 import { useCart } from '../cart'
-import { money, type Dish } from '../types'
+import { api } from '../api'
+import { usePolling } from '../poll'
+import { money, type Dish, type Menu } from '../types'
 import Sheet from '../components/Sheet.vue'
 import Stepper from '../components/Stepper.vue'
 import CartPanel from '../components/CartPanel.vue'
@@ -31,7 +33,14 @@ const options = [
 const filtered = computed(() =>
   category.value === '全部' ? cart.dishes : cart.dishes.filter((d) => d.category === category.value),
 )
-const featured = cart.dishes[0]
+const { data: supply, error: supplyError } = usePolling<Menu>(() => api('/menu'))
+watch(supply, (menu) => {
+  if (menu) cart.setMenu(menu)
+})
+const featured = computed(() => cart.dishes[0])
+const selectedSoldOut = computed(
+  () => cart.dishes.find((dish) => dish.id === selected.value?.id)?.soldOut,
+)
 const date = new Date().toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' })
 const selected = ref<Dish>()
 const variantId = ref('')
@@ -70,9 +79,12 @@ onMounted(() => {
       <span class="feature-tag"><Star :size="14" fill="currentColor" />今日推荐</span>
       <h1>{{ featured.name }}</h1>
       <p>热石锅锁住米香，时蔬与拌酱一口满足。</p>
-      <button class="hero-cta" @click="select(featured)">选这道菜<ArrowRight :size="16" /></button>
+      <button class="hero-cta" :disabled="featured.soldOut" @click="select(featured)">
+        {{ featured.soldOut ? '已售罄' : '选这道菜' }}<ArrowRight :size="16" />
+      </button>
     </div>
   </section>
+  <p v-if="supplyError" class="notice" role="status">菜单暂时无法更新，正在重连。</p>
   <div class="menu-layout">
     <section class="menu-list">
       <div class="section-head">
@@ -91,8 +103,18 @@ onMounted(() => {
         </button>
       </div>
       <div class="dish-grid">
-        <article v-for="dish in filtered" :key="dish.id" class="dish-card">
-          <button class="dish-photo" :aria-label="'查看' + dish.name" @click="select(dish)">
+        <article
+          v-for="dish in filtered"
+          :key="dish.id"
+          class="dish-card"
+          :class="{ unavailable: dish.soldOut }"
+        >
+          <button
+            class="dish-photo"
+            :disabled="dish.soldOut"
+            :aria-label="'查看' + dish.name"
+            @click="select(dish)"
+          >
             <img :src="dish.image" :alt="dish.name" />
           </button>
           <div class="dish-content">
@@ -100,7 +122,13 @@ onMounted(() => {
             <p>{{ dish.description }}</p>
             <div class="dish-bottom">
               <strong class="price"><small>¥</small>{{ money(dish.price) }}</strong
-              ><button class="add" :aria-label="'选择' + dish.name + '规格'" @click="select(dish)">
+              ><span v-if="dish.soldOut" class="sold-tag">已售罄</span
+              ><button
+                v-else
+                class="add"
+                :aria-label="'选择' + dish.name + '规格'"
+                @click="select(dish)"
+              >
                 <Plus :size="18" />
               </button>
             </div>
@@ -136,7 +164,9 @@ onMounted(() => {
       <strong>数量</strong
       ><Stepper :name="selected.name" :min="1" :value="quantity" @change="quantity += $event" />
     </div>
-    <button class="primary wide" @click="add"><ShoppingBag :size="17" />加入餐袋</button>
+    <button class="primary wide" :disabled="selectedSoldOut" @click="add">
+      <ShoppingBag :size="17" />{{ selectedSoldOut ? '已售罄' : '加入餐袋' }}
+    </button>
   </Sheet>
   <Sheet v-if="bag" title="购物袋明细" @close="bag = false"
     ><CartPanel @checkout="openCheckout"

@@ -5,7 +5,7 @@ import { menu, pickupSlots } from './menu.js'
 const stages = ['waiting', 'cooking', 'ready', 'completed']
 const submissionKey = /^[a-f0-9]{32}$/
 
-export function createApp(db) {
+export function createApp(db, { password, capacity = 12 }) {
   const app = express()
   app.disable('x-powered-by')
   app.use('/api', express.json({ limit: '32kb' }), (_req, res, next) => {
@@ -31,21 +31,60 @@ export function createApp(db) {
     return id
   }
 
-  app.get('/api/menu', (_req, res) => res.json({ dishes: menu, slots: pickupSlots() }))
+  const countAt = db.prepare('SELECT COUNT(*) AS count FROM orders WHERE pickup_at = ?')
+  function currentMenu() {
+    const soldOut = new Set(
+      db
+        .prepare('SELECT dish_id FROM sold_out')
+        .all()
+        .map((row) => row.dish_id),
+    )
+    const slots = pickupSlots()
+    return {
+      slots,
+      dishes: menu.map((dish) => ({ ...dish, soldOut: soldOut.has(dish.id) })),
+      pickupSlots: slots.map((at) => ({
+        at,
+        capacity,
+        remaining: Math.max(0, capacity - countAt.get(at).count),
+      })),
+    }
+  }
+  app.get('/api/menu', (_req, res) => res.json(currentMenu()))
   app.post('/api/session/student', (req, res) => res.json({ id: issueSession(req, res, 'student') }))
-  app.post('/api/session/kitchen', (req, res) => res.json({ id: issueSession(req, res, 'kitchen') }))
+  // v1 的演示身份使用 kitchen cookie；只有通过口令验证才会签发 staff cookie。
+  app.get('/api/session/kitchen', (req, res) => res.json({ signedIn: Boolean(session(req, 'staff')) }))
+  app.post('/api/session/kitchen', (req, res) => {
+    if (req.body?.password !== password) return res.status(401).json({ message: '档口口令不正确。' })
+    res.json({ id: issueSession(req, res, 'staff') })
+  })
+  app.delete('/api/session/kitchen', (req, res) => {
+    const staff = session(req, 'staff')
+    if (staff) db.prepare('DELETE FROM sessions WHERE token = ?').run(staff.token)
+    res.clearCookie('staff', { path: '/' }).json({ signedIn: false })
+  })
 
   function requireRole(role) {
     return (req, res, next) => {
       const current = session(req, role)
-      if (!current) return res.status(403).json({ message: '请从首页进入对应的演示身份。' })
+      if (!current) return res.status(403).json({ message: '请先进入学生点单或登录档口。' })
       res.locals.identity = current.public_id
       next()
     }
   }
 
   app.use('/api/orders', requireRole('student'))
-  app.use('/api/kitchen', requireRole('kitchen'))
+  app.use('/api/kitchen', requireRole('staff'))
+  app.get('/api/kitchen/menu', (_req, res) => res.json(currentMenu()))
+  app.patch('/api/kitchen/menu/:id', (req, res) => {
+    const dish = menu.find((item) => item.id === req.params.id)
+    if (!dish) return res.status(404).json({ message: '菜品不存在。' })
+    const soldOut = req.body?.soldOut
+    if (typeof soldOut !== 'boolean') return res.status(422).json({ message: '请选择菜品供应状态。' })
+    if (soldOut) db.prepare('INSERT OR IGNORE INTO sold_out VALUES (?)').run(dish.id)
+    else db.prepare('DELETE FROM sold_out WHERE dish_id = ?').run(dish.id)
+    res.json(currentMenu())
+  })
 
   function orderView(row) {
     const items = db
@@ -87,10 +126,13 @@ export function createApp(db) {
   app.patch('/api/orders/:id/pickup', (req, res) => {
     const id = req.params.id
     const student = res.locals.identity
-    db.prepare("UPDATE orders SET status = 'completed' WHERE id = ? AND student = ? AND status = 'ready'").run(id, student)
+    db.prepare(
+      "UPDATE orders SET status = 'completed' WHERE id = ? AND student = ? AND status = 'ready'",
+    ).run(id, student)
     const row = studentOrder(id, student)
     if (!row) return res.status(404).json({ message: '未找到这笔订单。' })
-    if (row.status !== 'completed') return res.status(409).json({ message: '请等档口出餐后再确认取餐。' })
+    if (row.status !== 'completed')
+      return res.status(409).json({ message: '请等档口出餐后再确认取餐。' })
     res.json(orderView(row))
   })
 
@@ -121,9 +163,18 @@ export function createApp(db) {
       })
     }
     const total = lines.reduce((sum, line) => sum + line.price * line.quantity, 0)
-    db.exec('BEGIN')
+    db.exec('BEGIN IMMEDIATE')
     let id
     try {
+      const sold = db.prepare('SELECT 1 FROM sold_out WHERE dish_id = ?')
+      const unavailable = items.find((item) => sold.get(item.dishId))
+      if (unavailable || countAt.get(pickupAt).count >= capacity) {
+        db.exec('ROLLBACK')
+        const message = unavailable
+          ? menu.find((dish) => dish.id === unavailable.dishId).name + '已售罄，请调整餐袋。'
+          : '这个取餐时段刚刚约满，请重新选择。'
+        return res.status(409).json({ message })
+      }
       const result = db
         .prepare(
           'INSERT INTO orders(student, submission, pickup_at, total, status, created_at) VALUES (?, ?, ?, ?, ?, ?)',

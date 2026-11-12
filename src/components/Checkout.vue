@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Clock3, ArrowRight, RefreshCw } from 'lucide-vue-next'
 import { api, ApiError, message } from '../api'
@@ -9,14 +9,26 @@ import Sheet from './Sheet.vue'
 const cart = useCart()
 const router = useRouter()
 const emit = defineEmits<{ close: [] }>()
-const slots = ref<string[]>([])
-const chosen = ref('')
+const unavailable = computed(() => cart.items.filter((item) => item.dish.soldOut))
+const selectionValid = computed(() =>
+  cart.slots.some((slot) => slot.at === chosen.value && slot.remaining > 0),
+)
+function removeUnavailable() {
+  for (const item of unavailable.value) cart.change(item.dishId, item.variantId, -item.quantity)
+  error.value = ''
+  if (!cart.count) emit('close')
+}
+const chosen = ref(cart.pending?.pickupAt || '')
 const busy = ref(false)
 const error = ref('')
+function chooseSlot(at: string) {
+  chosen.value = at
+  error.value = ''
+}
 async function loadSlots() {
   try {
-    slots.value = (await api<Menu>('/menu')).slots
-    chosen.value = slots.value[0]
+    cart.setMenu(await api<Menu>('/menu'))
+    if (!chosen.value) chosen.value = cart.slots.find((slot) => slot.remaining > 0)?.at || ''
   } catch (e) {
     error.value = message(e)
   }
@@ -38,7 +50,7 @@ async function confirm(lookup = false) {
     cart.finish(request.submissionId)
     await router.push('/orders/' + order.id)
   } catch (e) {
-    if (e instanceof ApiError && e.status === 422) {
+    if (e instanceof ApiError && (e.status === 422 || e.status === 409)) {
       cart.pending = null
       await loadSlots()
       error.value = e.message
@@ -49,6 +61,9 @@ async function confirm(lookup = false) {
     busy.value = false
   }
 }
+watch(selectionValid, (valid) => {
+  if (!valid && chosen.value && !cart.pending) error.value = '原取餐时段已不可用，请选择其他时段。'
+})
 onMounted(() => (cart.pending ? confirm(true) : loadSlots()))
 </script>
 <template>
@@ -56,10 +71,16 @@ onMounted(() => (cart.pending ? confirm(true) : loadSlots()))
     <div v-for="item in cart.items" :key="item.dishId + item.variantId" class="summary-line">
       <div>
         <b>{{ item.dish.name }}</b
-        ><small>{{ item.variant.name }} × {{ item.quantity }}</small>
+        ><small
+          >{{ item.variant.name }} × {{ item.quantity }}
+          <b v-if="item.dish.soldOut && !cart.pending" class="sold-tag">已售罄</b></small
+        >
       </div>
       <strong>¥{{ money(item.price * item.quantity) }}</strong>
     </div>
+    <button v-if="unavailable.length && !cart.pending" class="outline" @click="removeUnavailable">
+      移除售罄菜品
+    </button>
     <div class="total-line checkout-total">
       <span>合计</span><b>¥{{ money(cart.total) }}</b>
     </div>
@@ -67,13 +88,15 @@ onMounted(() => (cart.pending ? confirm(true) : loadSlots()))
       ><h3 class="section-label"><Clock3 />选择取餐时段</h3>
       <div class="slot-grid">
         <button
-          v-for="slot in slots"
-          :key="slot"
-          :class="{ selected: chosen === slot }"
-          :aria-pressed="chosen === slot"
-          @click="chosen = slot"
+          v-for="slot in cart.slots"
+          :key="slot.at"
+          :disabled="slot.remaining === 0"
+          :class="{ selected: chosen === slot.at && slot.remaining > 0 }"
+          :aria-pressed="chosen === slot.at && slot.remaining > 0"
+          @click="chooseSlot(slot.at)"
         >
-          {{ day(slot) }} {{ time(slot) }}
+          {{ day(slot.at) }} {{ time(slot.at) }} ·
+          {{ slot.remaining ? '余 ' + slot.remaining + ' 单' : '已约满' }}
         </button>
       </div></template
     >
@@ -85,11 +108,13 @@ onMounted(() => (cart.pending ? confirm(true) : loadSlots()))
         {{ busy ? '正在确认…' : '用原编号重试' }}
       </button>
     </div>
-    <button v-else-if="!slots.length && error" class="outline" @click="loadSlots">重新获取时段</button>
+    <button v-else-if="!cart.slots.length && error" class="outline" @click="loadSlots">
+      重新获取时段
+    </button>
     <button
       v-else
       class="primary wide"
-      :disabled="!chosen || busy || !cart.count"
+      :disabled="!selectionValid || busy || !cart.count || !!unavailable.length"
       @click="confirm(false)"
     >
       提交订单<ArrowRight :size="17" />

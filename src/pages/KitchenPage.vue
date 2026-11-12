@@ -4,17 +4,10 @@ import { ArrowRight, Clock3, ClipboardList, Radio, PanelsTopLeft } from 'lucide-
 import { api, message } from '../api'
 import { usePolling } from '../poll'
 import { stages, stageNames, day, time, type Order, type Stage } from '../types'
-const entered = ref(false)
 const filter = ref<'active' | 'completed'>('active')
 const busy = ref<number[]>([])
 const notice = ref('')
-const { data, error, refresh } = usePolling<Order[]>(async () => {
-  if (!entered.value) {
-    await api('/session/kitchen', 'POST')
-    entered.value = true
-  }
-  return api<Order[]>('/kitchen/orders')
-})
+const { data, error, refresh } = usePolling<Order[]>(() => api<Order[]>('/kitchen/orders'))
 const columns = computed(() =>
   filter.value === 'active' ? stages.slice(0, 3) : (['completed'] as Stage[]),
 )
