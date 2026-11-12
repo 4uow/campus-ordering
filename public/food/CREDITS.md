@@ -1,0 +1,10 @@
+# Menu photography
+
+Local WebP copies are resized from Wikimedia Commons. Each image retains its source license. Attribution applies to the photographs, independently of the application code.
+
+- **bibimbap.webp**: [Korean.food-Bibimbap-02.jpg](https://commons.wikimedia.org/wiki/File:Korean.food-Bibimbap-02.jpg) by abex (a flickr user). [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0). Resized and converted to WebP.
+- **chicken-rice.webp**: [Hainanese chicken rice.jpg](https://commons.wikimedia.org/wiki/File:Hainanese_chicken_rice.jpg) by Misaochan. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0). Resized and converted to WebP.
+- **beef-noodles.webp**: [Taiwanese beef noodle soup, Taipei, May 2019.jpg](https://commons.wikimedia.org/wiki/File:Taiwanese_beef_noodle_soup,_Taipei,_May_2019.jpg) by NevinThompson. [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0). Resized and converted to WebP.
+- **dumplings.webp**: [JP 日本 Japan 沖繩 OKINAWA 那霸 Naha 琉球新麺 Ryukyu Shinmen 通堂 Tondo Orokuhonten 煎餃子 pan fried Gyoza dumpling January 2025 R12S 02.jpg](https://commons.wikimedia.org/wiki/File:JP_%E6%97%A5%E6%9C%AC_Japan_%E6%B2%96%E7%B9%A9_OKINAWA_%E9%82%A3%E9%9C%B8_Naha_%E7%90%89%E7%90%83%E6%96%B0%E9%BA%BA_Ryukyu_Shinmen_%E9%80%9A%E5%A0%82_Tondo_Orokuhonten_%E7%85%8E%E9%A4%83%E5%AD%90_pan_fried_Gyoza_dumpling_January_2025_R12S_02.jpg) by Naha Mama Pavilionz. [CC0](http://creativecommons.org/publicdomain/zero/1.0/deed.en). Resized and converted to WebP.
+- **fried-rice.webp**: [Chinese fried rice by stu spivack in Cleveland, OH.jpg](https://commons.wikimedia.org/wiki/File:Chinese_fried_rice_by_stu_spivack_in_Cleveland,_OH.jpg) by stu_spivack from C & Y Chinese Restaurant in Cleveland's Chinatown, Ohio. [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0). Resized and converted to WebP.
+- **tea.webp**: [Glass of iced tea - Evan Swigart.jpg](https://commons.wikimedia.org/wiki/File:Glass_of_iced_tea_-_Evan_Swigart.jpg) by Evan Swigart from Chicago, USA. [CC BY 2.0](https://creativecommons.org/licenses/by/2.0). Resized and converted to WebP.
