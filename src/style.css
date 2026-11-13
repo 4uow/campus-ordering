@@ -475,6 +475,8 @@ svg {
   align-items: center;
   gap: 10px;
   font-size: 14px;
+  user-select: none;
+  touch-action: manipulation;
 }
 .stepper button,
 .icon-btn {
@@ -635,6 +637,28 @@ svg {
 }
 .ticket-foot {
   margin-top: 18px;
+}
+.pickup-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 15px 0 0;
+  font-size: 14px;
+  font-weight: 650;
+}
+.pickup-waiting {
+  padding: 10px 14px;
+  border-left: 3px solid #c48735;
+  border-radius: 4px 8px 8px 4px;
+  background: #faf0df;
+  color: #80531d;
+}
+.pickup-complete {
+  width: fit-content;
+  padding: 6px 12px;
+  border-radius: 20px;
+  background: #e8f1e8;
+  color: #326044;
 }
 .progress {
   display: flex;

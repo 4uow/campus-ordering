@@ -1,20 +1,13 @@
 <script setup lang="ts">
 import { useRoute } from 'vue-router'
 import { ref } from 'vue'
-import { ArrowLeft, ArrowRight, Clock3, ReceiptText, Check } from 'lucide-vue-next'
+import { ArrowLeft, ArrowRight, Clock3, ReceiptText, Check, CircleCheck, Hourglass } from 'lucide-vue-next'
 import { api, message } from '../api'
 import { usePolling } from '../poll'
 import { stages, stageNames, day, time, money, type Order, type OrderItem } from '../types'
 const route = useRoute()
 const detail = Boolean(route.params.id)
 const studentStageNames = { ...stageNames, completed: '已完成' }
-const pickupLabels = {
-  waiting: '等待出餐',
-  cooking: '等待出餐',
-  ready: '确认取餐',
-  completed: '已完成',
-  cancelled: '已取消',
-}
 const confirming = ref(new Set<number>())
 const pickupErrors = ref<Record<number, string>>({})
 const {
@@ -135,15 +128,19 @@ async function confirmPickup(order: Order) {
         <RouterLink to="/menu" class="outline">重新点餐</RouterLink>
       </div>
       <button
-        v-else
+        v-else-if="order.status === 'ready'"
         class="primary wide"
-        :disabled="order.status !== 'ready' || confirming.has(order.id)"
+        :disabled="confirming.has(order.id)"
         @click="confirmPickup(order)"
       >
-        {{
-          confirming.has(order.id) && order.status === 'ready' ? '确认中…' : pickupLabels[order.status]
-        }}
+        {{ confirming.has(order.id) ? '确认中…' : '确认取餐' }}
       </button>
+      <p v-else-if="order.status === 'completed'" class="pickup-note pickup-complete">
+        <CircleCheck :size="16" aria-hidden="true" />已完成
+      </p>
+      <p v-else class="pickup-note pickup-waiting">
+        <Hourglass :size="16" aria-hidden="true" />等待出餐
+      </p>
       <p v-if="pickupErrors[order.id] && order.status !== 'completed'" class="notice" role="status">
         {{ pickupErrors[order.id] }}
       </p>

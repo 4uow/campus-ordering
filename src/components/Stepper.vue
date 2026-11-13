@@ -4,7 +4,7 @@ defineProps<{ value: number; min: number; name: string }>()
 const emit = defineEmits<{ change: [delta: number] }>()
 </script>
 <template>
-  <div class="stepper">
+  <div class="stepper" @mousedown="($event.detail > 1) && $event.preventDefault()">
     <button :disabled="value <= min" :aria-label="'减少' + name" @click="emit('change', -1)">
       <Minus /></button
     ><span>{{ value }}</span
