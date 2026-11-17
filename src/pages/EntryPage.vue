@@ -6,19 +6,29 @@ import { ArrowRight, PanelsTopLeft, Utensils } from 'lucide-vue-next'
     <div class="entry-feature">
       <img src="/food/bibimbap.webp" alt="石锅拌饭" />
       <div class="entry-copy">
-        <span class="feature-tag"><Utensils :size="15" /> 学生点单</span>
         <h1>校园预点单</h1>
-        <p>选好餐品和取餐时间，凭取餐号到档口领取。</p>
-        <RouterLink class="hero-cta" to="/menu">浏览今日菜单 <ArrowRight :size="16" /></RouterLink>
+        <p>请选择你要进入的页面。</p>
+        <div class="entry-actions">
+          <a class="hero-cta" href="/menu"><Utensils :size="18" />我要点单<ArrowRight :size="16" /></a>
+          <a class="hero-cta" href="/kitchen"><PanelsTopLeft :size="18" />我要接单<ArrowRight :size="16" /></a>
+        </div>
       </div>
     </div>
-    <RouterLink class="staff-entry" to="/kitchen"
-      ><PanelsTopLeft />
-      <div>
-        <h2>档口工作台</h2>
-        <p>查看来单、更新出餐进度和菜品供应。</p>
-      </div>
-      <ArrowRight
-    /></RouterLink>
   </section>
 </template>
+<style scoped>
+.entry-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 24px;
+}
+.entry-actions .hero-cta {
+  margin-top: 0;
+  justify-content: space-between;
+  min-height: 46px;
+}
+.entry-actions .hero-cta svg:last-child {
+  margin-left: auto;
+}
+</style>
