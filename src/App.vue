@@ -10,7 +10,7 @@ const cart = useCart()
 const route = useRoute()
 const router = useRouter()
 const staff = computed(() => !!route.meta.staff)
-const student = computed(() => route.path === '/menu' || route.path.startsWith('/orders'))
+const student = computed(() => route.name === 'menu' || route.path.startsWith('/orders'))
 const ready = ref(false)
 const logoutError = ref('')
 async function logout() {

@@ -1,16 +1,13 @@
 import { afterEach, beforeEach, expect, it } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
-import { openDatabase } from '../server/db.js'
+import { testDatabase } from './database.js'
 import { createApp } from '../server/app.js'
 import { pickupSlots } from '../server/menu.js'
 
-let directory, db, server, base, student, kitchen
+let database, db, server, base, student, kitchen
 async function start() {
-  db = openDatabase(join(directory, 'test.sqlite'))
+  db = await database.open()
   server = createApp(db, { password: 'test-staff-key', capacity: 2 }).listen(0, '127.0.0.1')
   await once(server, 'listening')
   base = 'http://127.0.0.1:' + server.address().port + '/api'
@@ -18,7 +15,7 @@ async function start() {
 async function stop() {
   server.closeAllConnections()
   await new Promise((resolve) => server.close(resolve))
-  db.close()
+  await db.end()
 }
 function request(path, method = 'GET', cookie = '', body) {
   return fetch(base + path, {
@@ -47,14 +44,14 @@ function draft() {
   }
 }
 beforeEach(async () => {
-  directory = mkdtempSync(join(tmpdir(), 'hejian-orders-'))
+  database = await testDatabase()
   await start()
   student = await identity('student')
   kitchen = await identity('kitchen')
 })
 afterEach(async () => {
   await stop()
-  rmSync(directory, { recursive: true })
+  await database.dispose()
 })
 
 it('响应丢失后可查询、重试，重启后仍是同一笔订单', async () => {
@@ -128,7 +125,7 @@ it('拒绝过期时段、未知规格和无效数量，保留现有数据', asyn
 })
 
 it('员工入口拒绝空口令、错误口令和旧演示会话，退出立即失效', async () => {
-  db.prepare('INSERT INTO sessions VALUES (?, ?, ?)').run('v1-token', 'old-id', 'kitchen')
+  await db.query('INSERT INTO sessions VALUES($1,$2,$3)', ['v1-token', 'old-id', 'kitchen'])
   expect((await request('/session/kitchen', 'POST')).status).toBe(401)
   expect((await request('/session/kitchen', 'POST', '', { password: 'wrong' })).status).toBe(401)
   expect((await request('/kitchen/menu', 'GET', 'kitchen=v1-token')).status).toBe(403)
@@ -292,4 +289,22 @@ it('出餐与缺货同时提交只允许一种结果', async () => {
     ['ready', false],
     ['cooking', true],
   ]).toContainEqual([row.status, row.pendingShortage])
+})
+
+it('同一提交并发请求只创建一笔，事务异常回滚已写入的订单和明细', async () => {
+  const body = draft()
+  const results = await Promise.all(
+    Array.from({ length: 5 }, () => request('/orders', 'POST', student, body)),
+  )
+  expect(results.map((r) => r.status).sort()).toEqual([200, 200, 200, 200, 201])
+  const orders = await Promise.all(results.map((r) => r.json()))
+  expect(new Set(orders.map((order) => order.id)).size).toBe(1)
+  const { transaction } = await import('../server/db.js')
+  await expect(
+    transaction(db, async (client) => {
+      await client.query("INSERT INTO sessions VALUES('rollback-token','rollback-id','student')")
+      throw new Error('simulate failure')
+    }),
+  ).rejects.toThrow('simulate failure')
+  expect((await db.query("SELECT * FROM sessions WHERE token = 'rollback-token'")).rowCount).toBe(0)
 })

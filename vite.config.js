@@ -16,5 +16,10 @@ export default defineConfig({
       ],
     },
   },
-  test: { include: ['tests/**/*.test.{ts,js}'] },
+  test: {
+    include: ['tests/**/*.test.{ts,js}'],
+    globalSetup: ['tests/global-setup.js'],
+    hookTimeout: 30000,
+    testTimeout: 15000,
+  },
 })
