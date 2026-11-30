@@ -18,13 +18,15 @@ const emit = defineEmits<{ checkout: [] }>()
       <p>挑几道喜欢的菜，加进来吧</p>
     </div>
     <div v-else class="cart-lines">
-      <div v-for="item in cart.items" :key="item.dishId + item.variantId" class="cart-line">
+      <div v-for="item in cart.items" :key="`${item.dishId}-${item.variantId}`" class="cart-line">
         <div>
-          <strong>{{ item.dish.name }}</strong
-          ><small
-            >{{ item.variant.name }} · ¥{{ money(item.price) }}
-            <b v-if="item.dish.soldOut" class="sold-tag">已售罄</b></small
-          >
+          <strong>{{ item.dish.name }}</strong>
+          <small>
+            {{ item.variant.name }} · ¥{{ money(item.price) }}
+            <b v-if="item.dish.soldOut" class="sold-tag">
+              已售罄
+            </b>
+          </small>
         </div>
         <button
           :disabled="!!cart.pending"

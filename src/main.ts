@@ -25,6 +25,7 @@ const router = createRouter({
   ],
   scrollBehavior: () => ({ top: 0 }),
 })
+
 router.beforeEach(async (to) => {
   if (!to.meta.staff) return
   const login = { path: '/kitchen/login', query: { next: to.path } }
@@ -35,8 +36,10 @@ router.beforeEach(async (to) => {
     return login
   }
 })
+
 window.addEventListener('staff-session-ended', () => {
   const current = router.currentRoute.value
   if (current.meta.staff) void router.replace({ path: '/kitchen/login', query: { next: current.path } })
 })
+
 createApp(App).use(createPinia()).use(router).mount('#app')

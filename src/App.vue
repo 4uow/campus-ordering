@@ -51,11 +51,12 @@ watch(
         ><img src="/bowl.svg" width="42" height="42" alt="" /><span>禾间食堂</span></RouterLink
       >
       <nav v-if="student" aria-label="学生导航">
-        <RouterLink to="/menu" :class="{ active: route.name === 'menu' }"
-          ><Utensils />学生点单</RouterLink
-        ><RouterLink to="/orders" :class="{ active: route.path.startsWith('/orders') }"
-          ><ReceiptText />我的订单</RouterLink
-        >
+        <RouterLink to="/menu" :class="{ active: route.name === 'menu' }">
+          <Utensils />学生点单
+        </RouterLink>
+        <RouterLink to="/orders" :class="{ active: route.path.startsWith('/orders') }">
+          <ReceiptText />我的订单
+        </RouterLink>
       </nav>
       <nav v-if="staff" aria-label="档口导航">
         <RouterLink to="/kitchen" :class="{ active: route.path === '/kitchen' }">取餐看板</RouterLink>
@@ -64,9 +65,9 @@ watch(
         >
       </nav>
       <button v-if="staff" class="kitchen-link" @click="logout">退出档口</button>
-      <RouterLink v-else-if="student" class="kitchen-link" to="/kitchen"
-        ><PanelsTopLeft />档口接单<ArrowUpRight class="arrow"
-      /></RouterLink>
+      <RouterLink v-else-if="student" class="kitchen-link" to="/kitchen">
+        <PanelsTopLeft />档口接单<ArrowUpRight class="arrow"/>
+      </RouterLink>
     </div>
   </header>
   <main class="shell">

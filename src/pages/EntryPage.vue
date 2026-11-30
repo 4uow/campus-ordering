@@ -4,7 +4,7 @@ import { ArrowRight, PanelsTopLeft, Utensils } from 'lucide-vue-next'
 <template>
   <section class="entry-page">
     <div class="entry-feature">
-      <img src="/food/bibimbap.webp" alt="石锅拌饭" />
+      <img src="/food/bibimbap.webp" alt="" />
       <div class="entry-copy">
         <h1>校园预点单</h1>
         <p>请选择你要进入的页面。</p>
