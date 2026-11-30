@@ -22,10 +22,10 @@ export function describeCart(lines: CartLine[], menu: Dish[]) {
 
 export const useCart = defineStore('cart', () => {
   const dishes = ref<Dish[]>([])
-  const slots = ref<PickupSlot[]>([])
+  const pickupSlots = ref<PickupSlot[]>([])
   function setMenu(menu: Menu) {
     dishes.value = menu.dishes
-    slots.value = menu.pickupSlots
+    pickupSlots.value = menu.pickupSlots
   }
   const lines = ref<CartLine[]>([])
   const pending = ref<Submission | null>(null)
@@ -36,11 +36,14 @@ export const useCart = defineStore('cart', () => {
 
   function restore(raw: string) {
     const saved = JSON.parse(raw)
-    lines.value = saved.lines
+    // 菜品或规格可能已下架；待确认提交仍按原始内容恢复。
+    lines.value = saved.lines.filter((line: CartLine) =>
+      dishes.value.some(dish => dish.id === line.dishId && dish.variants.some(v => v.id === line.variantId)),
+    )
     pending.value = saved.pending
   }
-  function init(student: string, menu: Dish[]) {
-    dishes.value = menu
+  function init(student: string, menu: Menu) {
+    setMenu(menu)
     storageKey = 'hejian-cart-v1:' + student
     const saved = localStorage.getItem(storageKey)
     if (saved) restore(saved)
@@ -74,5 +77,5 @@ export const useCart = defineStore('cart', () => {
       changeQuantity(lines.value, line.dishId, line.variantId, -line.quantity)
     pending.value = null
   }
-  return { dishes, slots, setMenu, lines, items, count, total, pending, init, change, begin, finish }
+  return { dishes, pickupSlots, setMenu, lines, items, count, total, pending, init, change, begin, finish }
 })

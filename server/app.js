@@ -41,7 +41,6 @@ export function createApp(db, { password, capacity = 12 }) {
       [slots],
     )
     return {
-      slots,
       dishes: menu.map((dish) => ({ ...dish, soldOut: soldOut.has(dish.id) })),
       pickupSlots: slots.map((at) => ({
         at,

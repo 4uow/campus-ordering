@@ -11,7 +11,7 @@ const router = useRouter()
 const emit = defineEmits<{ close: [] }>()
 const unavailable = computed(() => cart.items.filter((item) => item.dish.soldOut))
 const selectionValid = computed(() =>
-  cart.slots.some((slot) => slot.at === chosen.value && slot.remaining > 0),
+  cart.pickupSlots.some((slot) => slot.at === chosen.value && slot.remaining > 0),
 )
 function removeUnavailable() {
   for (const item of unavailable.value) cart.change(item.dishId, item.variantId, -item.quantity)
@@ -28,7 +28,7 @@ function chooseSlot(at: string) {
 async function loadSlots() {
   try {
     cart.setMenu(await api<Menu>('/menu'))
-    if (!chosen.value) chosen.value = cart.slots.find((slot) => slot.remaining > 0)?.at || ''
+    if (!chosen.value) chosen.value = cart.pickupSlots.find((slot) => slot.remaining > 0)?.at || ''
   } catch (e) {
     error.value = message(e)
   }
@@ -88,7 +88,7 @@ onMounted(() => (cart.pending ? confirm(true) : loadSlots()))
       ><h3 class="section-label"><Clock3 />选择取餐时段</h3>
       <div class="slot-grid">
         <button
-          v-for="slot in cart.slots"
+          v-for="slot in cart.pickupSlots"
           :key="slot.at"
           :disabled="slot.remaining === 0"
           :class="{ selected: chosen === slot.at && slot.remaining > 0 }"
@@ -108,7 +108,7 @@ onMounted(() => (cart.pending ? confirm(true) : loadSlots()))
         {{ busy ? '正在确认…' : '用原编号重试' }}
       </button>
     </div>
-    <button v-else-if="!cart.slots.length && error" class="outline" @click="loadSlots">
+    <button v-else-if="!cart.pickupSlots.length && error" class="outline" @click="loadSlots">
       重新获取时段
     </button>
     <button

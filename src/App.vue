@@ -30,7 +30,7 @@ async function start() {
       api<{ id: string }>('/session/student', 'POST'),
       api<Menu>('/menu'),
     ])
-    cart.init(user.id, menu.dishes)
+    cart.init(user.id, menu)
     ready.value = true
   } catch (e) {
     error.value = message(e)

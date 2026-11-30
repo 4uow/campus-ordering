@@ -20,7 +20,6 @@ export interface PickupSlot {
 }
 export interface Menu {
   dishes: Dish[]
-  slots: string[]
   pickupSlots: PickupSlot[]
 }
 export interface CartLine {
