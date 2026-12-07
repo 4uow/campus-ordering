@@ -16,7 +16,7 @@ export function describeCart(lines: CartLine[], menu: Dish[]) {
   return lines.map((line) => {
     const dish = menu.find((d) => d.id === line.dishId)!
     const variant = dish.variants.find((v) => v.id === line.variantId)!
-    return { ...line, dish, variant, price: dish.price + variant.extra }
+    return { quantity: line.quantity, dish, variant, price: dish.price + variant.extra }
   })
 }
 

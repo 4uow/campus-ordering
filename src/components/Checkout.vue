@@ -14,7 +14,7 @@ const selectionValid = computed(() =>
   cart.pickupSlots.some((slot) => slot.at === chosen.value && slot.remaining > 0),
 )
 function removeUnavailable() {
-  for (const item of unavailable.value) cart.change(item.dishId, item.variantId, -item.quantity)
+  for (const item of unavailable.value) cart.change(item.dish.id, item.variant.id, -item.quantity)
   error.value = ''
   if (!cart.count) emit('close')
 }
@@ -68,7 +68,7 @@ onMounted(() => (cart.pending ? confirm(true) : loadSlots()))
 </script>
 <template>
   <Sheet :title="cart.pending ? '正在确认订单' : '确认预点单'" @close="emit('close')">
-    <div v-for="item in cart.items" :key="item.dishId + item.variantId" class="summary-line">
+    <div v-for="item in cart.items" :key="item.dish.id + item.variant.id" class="summary-line">
       <div>
         <b>{{ item.dish.name }}</b
         ><small

@@ -18,7 +18,7 @@ const emit = defineEmits<{ checkout: [] }>()
       <p>挑几道喜欢的菜，加进来吧</p>
     </div>
     <div v-else class="cart-lines">
-      <div v-for="item in cart.items" :key="`${item.dishId}-${item.variantId}`" class="cart-line">
+      <div v-for="item in cart.items" :key="`${item.dish.id}-${item.variant.id}`" class="cart-line">
         <div>
           <strong>{{ item.dish.name }}</strong>
           <small>
@@ -32,7 +32,7 @@ const emit = defineEmits<{ checkout: [] }>()
           :disabled="!!cart.pending"
           class="remove"
           :aria-label="'删除' + item.dish.name + item.variant.name"
-          @click="cart.change(item.dishId, item.variantId, -item.quantity)"
+          @click="cart.change(item.dish.id, item.variant.id, -item.quantity)"
         >
           <Trash2 :size="15" />
         </button>
@@ -41,7 +41,7 @@ const emit = defineEmits<{ checkout: [] }>()
           :value="item.quantity"
           :min="0"
           :name="item.dish.name"
-          @change="cart.change(item.dishId, item.variantId, $event)"
+          @change="cart.change(item.dish.id, item.variant.id, $event)"
         />
         <span v-else>× {{ item.quantity }}</span>
       </div>
